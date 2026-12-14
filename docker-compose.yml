@@ -1,0 +1,7 @@
+services:
+  arbeitszeitrechner:
+    build: .
+    container_name: arbeitszeitrechner
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:80"
