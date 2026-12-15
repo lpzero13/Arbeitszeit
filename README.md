@@ -1,6 +1,6 @@
 # Arbeitszeitrechner
 
-Minimalistischer, moderner Arbeitszeitrechner mit automatischer Tageserkennung nach bayerischer Z400-Gleitzeitlogik (keine Datenspeicherung, 100 % lokal im Browser, mobile-ready).
+Minimalistischer, moderner Arbeitszeitrechner mit automatischer Tageserkennung nach bayerischer Z400-Gleitzeitlogik (lokaler Tagesspeicher im Browser mit automatischem Reset am nächsten Tag, mobile-ready).
 
 ## Funktionen & Regeln
 - **Automatische Tageserkennung (Bayern / Kalender KATM):**

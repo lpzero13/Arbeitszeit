@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -10,7 +10,12 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { getDayStatus } from './logic/holidays';
+import { getDayStatus, toDateKey } from './logic/holidays';
+import {
+  clearDailyEntry,
+  loadDailyEntry,
+  saveDailyEntry,
+} from './logic/dailyStorage';
 import {
   calculateWorktime,
   formatDuration,
@@ -26,6 +31,8 @@ const DATE_HEADER_FMT = new Intl.DateTimeFormat('de-DE', {
   month: 'short',
 });
 
+const DEFAULT_START_TIME = '06:00';
+
 function getCurrentMinutes(date: Date): number {
   return date.getHours() * 60 + date.getMinutes();
 }
@@ -38,23 +45,51 @@ export default function App() {
     now.getDate(),
   ]);
 
+  const [initialSaved] = useState(() => loadDailyEntry(toDateKey(new Date())));
+  const prevDateKeyRef = useRef<string>(dayStatus.dateKey);
+
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [overrideFreeDay, setOverrideFreeDay] = useState<boolean>(false);
-  const [startTime, setStartTime] = useState<string>('06:00');
-  const [endTime, setEndTime] = useState<string>('');
-  const [pauses, setPauses] = useState<PauseInput[]>([]);
+  const [startTime, setStartTime] = useState<string>(
+    () => initialSaved?.startTime ?? DEFAULT_START_TIME,
+  );
+  const [endTime, setEndTime] = useState<string>(() => initialSaved?.endTime ?? '');
+  const [pauses, setPauses] = useState<PauseInput[]>(() => initialSaved?.pauses ?? []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
-  // Keep live clock updated every 15s (purely in-memory, zero persistence)
+  // Keep live clock updated every 15s
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(new Date());
     }, 15_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Automatically clear and reset if the calendar day changes while the tab stays open
+  useEffect(() => {
+    if (prevDateKeyRef.current !== dayStatus.dateKey) {
+      prevDateKeyRef.current = dayStatus.dateKey;
+      clearDailyEntry();
+      setOverrideFreeDay(false);
+      setStartTime(DEFAULT_START_TIME);
+      setEndTime('');
+      setPauses([]);
+    }
+  }, [dayStatus.dateKey]);
+
+  // Persist inputs for the current calendar day only (cleared automatically next day or on reset)
+  useEffect(() => {
+    const hasCustomData =
+      startTime !== DEFAULT_START_TIME || endTime !== '' || pauses.length > 0;
+    if (hasCustomData) {
+      saveDailyEntry(dayStatus.dateKey, { startTime, endTime, pauses });
+    } else {
+      clearDailyEntry();
+    }
+  }, [dayStatus.dateKey, startTime, endTime, pauses]);
 
   const isFreeDayToday =
     dayStatus.isWeekend || dayStatus.holiday?.type === 'free';
@@ -76,7 +111,8 @@ export default function App() {
     [dayType, startTime, endTime, pauses, nowMinutes],
   );
 
-  const isModified = startTime !== '06:00' || endTime !== '' || pauses.length > 0;
+  const isModified =
+    startTime !== DEFAULT_START_TIME || endTime !== '' || pauses.length > 0;
 
   const handleSetNowStart = () => {
     setStartTime(formatTime(getCurrentMinutes(new Date())));
@@ -115,7 +151,8 @@ export default function App() {
 
   const handleReset = () => {
     setNow(new Date());
-    setStartTime('06:00');
+    clearDailyEntry();
+    setStartTime(DEFAULT_START_TIME);
     setEndTime('');
     setPauses([]);
   };
@@ -504,7 +541,7 @@ export default function App() {
             Rahmen {formatTime(calc.config.frameStart)}–
             {formatTime(calc.config.frameEnd)}
           </span>
-          <span>Automatische Tageserkennung · Bayern</span>
+          <span>Tagesspeicher · Bayern</span>
         </footer>
       </div>
     </div>
